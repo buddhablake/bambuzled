@@ -54,6 +54,7 @@ class Camera:
         self._started_at = 0.0
         self._error: str | None = None
         self._stopping = False
+        self._skip_tls_verify = True
         threading.Thread(target=self._watchdog, daemon=True, name="camera-watchdog").start()
 
     # --- process management ---
@@ -74,7 +75,7 @@ class Camera:
             self._ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin",
             "-rtsp_transport", "tcp", "-timeout", "10000000",  # 10 s socket timeout (µs)
             # The printer's certificate is self-signed, and ffmpeg 9 verifies by default.
-            "-tls_verify", "0",
+            *(["-tls_verify", "0"] if self._skip_tls_verify else []),
             "-i", self._url,
             "-an", "-vf", f"fps={FPS},scale='min({WIDTH},iw)':-2",
             "-q:v", str(JPEG_QUALITY), "-f", "mjpeg", "pipe:1",
@@ -89,8 +90,9 @@ class Camera:
 
     def _read_frames(self, proc: subprocess.Popen) -> None:
         stderr_tail: deque[str] = deque(maxlen=5)
-        threading.Thread(target=lambda: stderr_tail.extend(
-            l.decode(errors="replace").strip() for l in proc.stderr), daemon=True).start()
+        stderr_reader = threading.Thread(target=lambda: stderr_tail.extend(
+            l.decode(errors="replace").strip() for l in proc.stderr), daemon=True)
+        stderr_reader.start()
 
         buf = bytearray()
         while chunk := proc.stdout.read1(65536):
@@ -109,9 +111,19 @@ class Camera:
                 buf.clear()
 
         proc.wait()
+        stderr_reader.join(timeout=1)
         with self._new_frame:
             if not self._stopping and proc is self._proc:
                 detail = " / ".join(stderr_tail) or f"ffmpeg exited with code {proc.returncode}"
+                if self._skip_tls_verify and "tls_verify" in detail:
+                    # Older ffmpeg (e.g. Debian's 7.x) rejects the option for RTSPS, and
+                    # doesn't verify certificates anyway, so restart right away without it.
+                    log.info("ffmpeg doesn't support -tls_verify; retrying without it")
+                    self._skip_tls_verify = False
+                    self._started_at = 0.0
+                    self._ensure_started()
+                    self._new_frame.notify_all()
+                    return
                 self._error = self._explain(detail.replace(self._url, "<camera url>"))
                 log.warning("Camera stream stopped: %s", self._error)
             self._new_frame.notify_all()
