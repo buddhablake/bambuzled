@@ -1,0 +1,13 @@
+:80 {
+	# Backend API, the /events WebSocket and the MJPEG camera stream. The /api prefix is stripped.
+	handle_path /api/* {
+		reverse_proxy backend:8000 {
+			# Send each camera frame as soon as it arrives instead of buffering.
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

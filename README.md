@@ -67,6 +67,16 @@ Open **http://localhost:3000**.
 - The backend reloads by itself when its code changes, but **not** when `.env` changes. Restart it after editing `.env`.
 - If the frontend runs somewhere other than `localhost:3000` / `:5173`, add its origin to `FRONTEND_ORIGINS` in `backend/.env`.
 
+## Run with Docker
+
+Fill in `backend/.env` as above (set `TZ` too), then:
+
+```bash
+docker compose up -d --build
+```
+
+Open **http://localhost:8080** (set `BAMBUZLED_PORT` to use another port). Caddy serves the dashboard and proxies the backend under `/api` on the same address, so it also works from other devices, e.g. over Tailscale. Only one port is exposed. The daily print cache lives in the `daily-print` volume.
+
 ## Notes
 
 - **Controls command a real printer.** Pause, stop, fans, temperatures and filament changes act immediately. Stop asks for confirmation, but try new controls on a test print first.

@@ -1,0 +1,27 @@
+name: bambuzled
+
+services:
+  backend:
+    build: ./backend
+    env_file: backend/.env
+    volumes:
+      - daily-print:/app/data
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2-alpine
+    ports:
+      - "${BAMBUZLED_PORT:-8080}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - backend
+      - frontend
+    restart: unless-stopped
+
+volumes:
+  daily-print:

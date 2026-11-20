@@ -32,9 +32,16 @@ export type Snapshot =
     }
   | { connected: false };
 
+/** Absolute (`http://localhost:8000` in dev) or a same-origin path (`/api` behind the Docker proxy). */
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000";
-export const EVENTS_URL = API_BASE.replace(/^http/, "ws") + "/events";
+
+/** Browser only: resolves a relative API_BASE against the page's own address. */
+export function eventsUrl() {
+  const url = new URL(`${API_BASE}/events`, window.location.href);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.href;
+}
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(API_BASE + path, {

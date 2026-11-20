@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, EVENTS_URL, type Snapshot } from "./api";
+import { api, eventsUrl, type Snapshot } from "./api";
 
 /** Live Snapshots from the backend WebSocket, reconnecting with backoff. */
 export function useSnapshot() {
@@ -15,7 +15,7 @@ export function useSnapshot() {
     let delay = 1000;
 
     const connect = () => {
-      ws = new WebSocket(EVENTS_URL);
+      ws = new WebSocket(eventsUrl());
       ws.onopen = () => {
         delay = 1000;
         setSocketOpen(true);

@@ -3,6 +3,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Literal
+from urllib.parse import urlsplit
 
 import bambulabs_api as bl
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -837,8 +838,10 @@ async def events(ws: WebSocket) -> None:
     """Pushes a full Snapshot on connect and again whenever anything changes."""
     # CORS doesn't apply to WebSockets, so check the origin ourselves. Browsers
     # always send Origin; non-browser clients (scripts, CLI tools) may omit it.
+    # Same-origin pages (served through the Docker proxy) are always allowed.
     origin = ws.headers.get("origin")
-    if origin is not None and origin not in settings.frontend_origins:
+    same_origin = origin is not None and urlsplit(origin).netloc == ws.headers.get("host")
+    if origin is not None and not same_origin and origin not in settings.frontend_origins:
         await ws.close(code=1008)  # policy violation
         return
     await ws.accept()
