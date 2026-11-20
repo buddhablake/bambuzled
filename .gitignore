@@ -1,0 +1,21 @@
+# Secrets: printer IP, access code, serial, API keys
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Backend runtime data (daily print cache, cover image) and print logs
+backend/data/
+backend/scripts/*.log
+
+# Frontend build output (also covered by frontend/.gitignore)
+frontend/node_modules/
+frontend/.next/
