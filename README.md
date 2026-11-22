@@ -1,4 +1,4 @@
-# Bambuzled
+# Bambuzl3d
 
 A local dashboard for a Bambu Lab printer (built for the X2D). A FastAPI backend holds one connection to the printer over your LAN, and a Next.js frontend shows live status: camera, job progress, temperatures, fans, filament and alerts. It also has controls (pause/resume/stop, speed, preheat, fans, light, filament load/unload) and a daily random MakerWorld "print of the day".
 

@@ -1,4 +1,4 @@
-# Bambuzled API — Frontend Handoff
+# Bambuzl3d API — Frontend Handoff
 
 **API version 0.9.0** (see `info.version` in `/openapi.json`)
 

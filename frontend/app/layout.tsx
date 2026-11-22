@@ -14,8 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Bambuzled",
+  title: "Bambuzl3d",
   description: "Bambu Lab X2D dashboard",
+  appleWebApp: { title: "Bambuzl3d" }, // name under the icon after "Add to Home Screen" on iOS
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

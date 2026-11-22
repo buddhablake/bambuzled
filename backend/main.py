@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
     printer.mqtt_stop()
 
 
-app = FastAPI(title="Bambuzled API", version="0.9.0", lifespan=lifespan)
+app = FastAPI(title="Bambuzl3d API", version="0.9.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.frontend_origins,

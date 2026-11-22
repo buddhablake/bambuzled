@@ -14,6 +14,7 @@ import { DailyPrintCard } from "./DailyPrintCard";
 import { CameraCard } from "./CameraCard";
 import { AlertsCard, PrinterCard } from "./InfoCards";
 import { JobCard } from "./JobCard";
+import { Logo } from "./Logo";
 import { type GridItem, SortableGrid } from "./SortableGrid";
 import { ToneBadge } from "./parts";
 import { TemperaturesCard } from "./TemperaturesCard";
@@ -70,7 +71,9 @@ export function Dashboard() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4 p-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Bambuzled</h1>
+        <h1 aria-label="Bambuzl3d">
+          <Logo />
+        </h1>
         <div className="flex items-center gap-2">
           {!isDefault && (
             <Button size="sm" variant="ghost" onClick={reset}>
