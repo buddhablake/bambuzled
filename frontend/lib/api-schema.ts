@@ -111,6 +111,34 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/fans/cooldown": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start Cooldown
+     * @description Run both chamber fans at 100% for `minutes`, then set them back to their previous speeds.
+     *
+     *     If a cooldown is already running, adds `minutes` to it (capped at 60 minutes
+     *     remaining). 409 during a print. Watch `cooldown` in the Snapshot for the countdown.
+     *     A print starting, or setting a chamber fan by hand, cancels it (fans left as they are).
+     */
+    post: operations["start_cooldown_fans_cooldown_post"];
+    /**
+     * Stop Cooldown
+     * @description End the cooldown now and set the chamber fans back. 502 if the printer didn't accept it (it keeps retrying).
+     */
+    delete: operations["stop_cooldown_fans_cooldown_delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/print/{action}": {
     parameters: {
       query?: never;
@@ -503,6 +531,18 @@ export interface components {
       streaming: boolean;
       /** Error */
       error: string | null;
+    };
+    /** CooldownRequest */
+    CooldownRequest: {
+      /** Minutes */
+      minutes: number;
+    };
+    /** CooldownStatus */
+    CooldownStatus: {
+      /** Remaining Seconds */
+      remaining_seconds: number;
+      /** Total Seconds */
+      total_seconds: number;
     };
     /** DailyPrint */
     DailyPrint: {
@@ -920,6 +960,57 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
         };
+      };
+    };
+  };
+  start_cooldown_fans_cooldown_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CooldownRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CooldownStatus"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  stop_cooldown_fans_cooldown_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

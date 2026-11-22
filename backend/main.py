@@ -14,11 +14,12 @@ from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from camera import FPS as CAMERA_FPS, Camera, CameraError
+from cooldown import CHAMBER_FANS, MAX_MINUTES as COOLDOWN_MAX_MINUTES, Cooldown, CooldownError, CooldownStatus
 from daily_print import COVER_FILE, DailyPrint, DailyPrintError, DailyPrintService
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")  # .env also holds TZ for Docker
 
     printer_ip: str
     printer_access_code: str
@@ -31,18 +32,29 @@ settings = Settings()
 printer = bl.Printer(settings.printer_ip, settings.printer_access_code, settings.printer_serial)
 daily_print = DailyPrintService(settings.fetchlayer_api_key)
 camera = Camera(settings.printer_ip, settings.printer_access_code)
+cooldown = Cooldown(lambda fan, percent: send_fan_speed(fan, percent))
+
+
+async def run_cooldown_timer() -> None:
+    while True:
+        await asyncio.sleep(1)
+        r = raw_report()
+        if r:  # can't set fans back while disconnected; an overdue cooldown finishes once reconnected
+            await run_in_threadpool(cooldown.tick, r.get("gcode_state") in PRINTING_STATES)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Hold one MQTT connection to the printer for the life of the server.
     printer.mqtt_start()
+    cooldown_timer = asyncio.create_task(run_cooldown_timer())
     yield
+    cooldown_timer.cancel()
     camera.stop()
     printer.mqtt_stop()
 
 
-app = FastAPI(title="Bambuzl3d API", version="0.9.0", lifespan=lifespan)
+app = FastAPI(title="Bambuzl3d API", version="0.10.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.frontend_origins,
@@ -248,6 +260,11 @@ class Snapshot(BaseModel):
     filament: Filament | None = None
     alerts: list[Alert] | None = None
     timelapse: bool | None = None  # onboard timelapse recording; None if not reported
+    cooldown: CooldownStatus | None = None  # chamber cooldown in progress, if any
+
+
+class CooldownRequest(BaseModel):
+    minutes: int = Field(ge=1, le=COOLDOWN_MAX_MINUTES)  # starts a cooldown, or adds to the running one
 
 
 # --- Helpers ----------------------------------------------------------------
@@ -484,6 +501,7 @@ def build_snapshot() -> Snapshot:
         filament=build_filament(r),
         alerts=build_alerts(r),
         timelapse=build_timelapse(r),
+        cooldown=cooldown.status(),
     )
 
 
@@ -544,10 +562,42 @@ def set_fan(fan: FanName, update: FanUpdate) -> FanSet:
     r = printer_report()
     if r.get("gcode_state") in PRINTING_STATES and not update.force:
         raise HTTPException(status_code=409, detail="Printer is printing; send force=true to change fans anyway")
-    fan_index, _ = FANS[fan]
-    # Sends M106 P<index> S<0-255>; each index verified against the airduct report.
-    require_ok(printer.mqtt_client._set_fan_speed(round(update.speed_percent * 255 / 100), fan_index))
+    if fan in CHAMBER_FANS:
+        cooldown.cancel(f"{fan} set by hand")
+    require_ok(send_fan_speed(fan, update.speed_percent))
     return FanSet(fan=fan, speed_percent=update.speed_percent)
+
+
+def send_fan_speed(fan: str, percent: int) -> bool:
+    # Sends M106 P<index> S<0-255>; each index verified against the airduct report.
+    fan_index, _ = FANS[fan]
+    return printer.mqtt_client._set_fan_speed(round(percent * 255 / 100), fan_index)
+
+
+@app.post("/fans/cooldown", response_model=CooldownStatus)
+def start_cooldown(req: CooldownRequest) -> CooldownStatus:
+    """Run both chamber fans at 100% for `minutes`, then set them back to their previous speeds.
+
+    If a cooldown is already running, adds `minutes` to it (capped at 60 minutes
+    remaining). 409 during a print. Watch `cooldown` in the Snapshot for the countdown.
+    A print starting, or setting a chamber fan by hand, cancels it (fans left as they are).
+    """
+    r = printer_report()
+    require_not_printing(r, "start a cooldown")
+    try:
+        return cooldown.start_or_extend(req.minutes, build_fans(r).model_dump())
+    except CooldownError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
+@app.delete("/fans/cooldown", status_code=204)
+def stop_cooldown() -> None:
+    """End the cooldown now and set the chamber fans back. 502 if the printer didn't accept it (it keeps retrying)."""
+    printer_report()
+    try:
+        cooldown.stop()
+    except CooldownError as e:
+        raise HTTPException(status_code=502, detail=str(e))
 
 
 # Which states each print command is allowed from. Pause only while actually

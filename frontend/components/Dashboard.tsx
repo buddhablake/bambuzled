@@ -136,7 +136,13 @@ function renderCard(id: CardId, live: LiveSnapshot, info: PrinterInfo | null) {
         />
       );
     case "fans":
-      return <FansCard fans={live.fans} printState={live.status.state} />;
+      return (
+        <FansCard
+          fans={live.fans}
+          printState={live.status.state}
+          cooldown={live.cooldown}
+        />
+      );
     case "alerts":
       return <AlertsCard alerts={live.alerts} />;
     case "filament":

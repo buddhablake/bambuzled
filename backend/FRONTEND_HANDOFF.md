@@ -1,6 +1,6 @@
 # Bambuzl3d API — Frontend Handoff
 
-**API version 0.9.0** (see `info.version` in `/openapi.json`)
+**API version 0.10.0** (see `info.version` in `/openapi.json`)
 
 A small FastAPI backend that holds one live connection to a **Bambu Lab X2D** (two nozzles, one AMS 2 Pro, two external spool holders) and exposes it over HTTP + WebSocket.
 
@@ -15,6 +15,15 @@ uvicorn main:app --reload        # http://localhost:8000
 - Interactive docs: `http://localhost:8000/docs`
 - **OpenAPI spec: `http://localhost:8000/openapi.json`** is the source of truth for every request/response shape. Generate types from it (`npm run gen:api`) rather than hand-writing them. This doc only covers intent and gotchas.
 - CORS allows `http://localhost:5173` and `http://localhost:3000`. Other origins: set `FRONTEND_ORIGINS=["http://..."]` in `backend/.env`. The same list gates the WebSocket: `/events` rejects any other browser origin with HTTP 403, so if the WS handshake fails, check your dev server's port first.
+
+## Changes in 0.10.0 (regenerate types)
+
+- **Chamber cooldown:** both chamber fans at 100% for a set time, then back to the speeds they had before. For after a print (e.g. PETG).
+  - `POST /fans/cooldown` `{"minutes": 1–60}` starts one, or adds time to the running one (capped at 60 minutes remaining). **409 during a print.**
+  - `DELETE /fans/cooldown` ends it now and sets the fans back (204).
+  - `Snapshot.cooldown` is `{remaining_seconds, total_seconds}` or `null`. While one runs, the Snapshot changes (and is sent) every second.
+  - The timer runs in the backend and is saved to `backend/data/`, so closing the page or restarting the backend doesn't strand the fans at 100%. If setting them back fails, it retries every second until it works.
+  - **Cancelled without touching the fans** when a print starts, or when either chamber fan is set via `PUT /fans/*`.
 
 ## Changes in 0.9.0 (regenerate types)
 

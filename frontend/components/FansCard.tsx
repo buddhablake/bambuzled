@@ -15,10 +15,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { setFan, type FanName, type Fans } from "@/lib/api";
+import {
+  setFan,
+  type CooldownStatus,
+  type FanName,
+  type Fans,
+} from "@/lib/api";
 import { PRINTING_STATES, show } from "@/lib/format";
 import { usePendingRequest } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
+import { CooldownControl } from "./CooldownControl";
 import { DashCard } from "./parts";
 
 // Same labels as the printer's touchscreen.
@@ -174,12 +180,14 @@ function FanTile({
   actual,
   locked,
   force,
+  cooling,
 }: {
   name: FanName;
   label: string;
   actual: number | null;
   locked: boolean;
   force: boolean; // override the backend's print guard
+  cooling: boolean; // a chamber cooldown is driving this fan
 }) {
   const [draft, setDraft] = useState<number | null>(null); // clicked-to speed, not sent yet
   const [lastOn, setLastOn] = useState(DEFAULT_ON_SPEED); // speed the switch restores when turning on
@@ -245,6 +253,8 @@ function FanTile({
               `Set ${draft}%…`
             ) : target !== null ? (
               `→ ${target}%`
+            ) : cooling ? (
+              <span className="text-sky-300">Cooldown</span>
             ) : (
               ""
             )}
@@ -282,10 +292,12 @@ function FanTile({
 export function FansCard({
   fans,
   printState,
+  cooldown,
   className,
 }: {
   fans: Fans;
   printState: string;
+  cooldown: CooldownStatus | null;
   className?: string;
 }) {
   const printing = PRINTING_STATES.includes(printState);
@@ -299,7 +311,10 @@ export function FansCard({
       icon={FanIcon}
       className={className}
       action={
-        printing && (
+        // Cooldown is for after a print; the backend refuses it (and cancels a running one) during a print.
+        !printing ? (
+          <CooldownControl cooldown={cooldown} />
+        ) : (
           <Tooltip>
             <TooltipTrigger
               render={
@@ -353,6 +368,10 @@ export function FansCard({
             actual={fans[key] ?? null}
             locked={locked}
             force={printing && unlocked}
+            cooling={
+              cooldown !== null &&
+              (key === "chamber_left" || key === "chamber_right")
+            }
           />
         ))}
       </div>

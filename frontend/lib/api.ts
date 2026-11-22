@@ -16,6 +16,7 @@ export type AlertSeverity = NonNullable<Alert["severity"]>;
 export type Job = Schemas["Job"];
 export type PrinterInfo = Schemas["PrinterInfo"];
 export type DailyPrint = Schemas["DailyPrint"];
+export type CooldownStatus = Schemas["CooldownStatus"];
 
 // WebSocket messages aren't in the OpenAPI spec; this mirrors the backend's Snapshot model.
 export type Snapshot =
@@ -29,6 +30,7 @@ export type Snapshot =
       filament: Filament;
       alerts: Alert[];
       timelapse: boolean | null;
+      cooldown: CooldownStatus | null;
     }
   | { connected: false };
 
@@ -67,6 +69,16 @@ export const setFan = (fan: FanName, speedPercent: number, force = false) =>
         : { speed_percent: speedPercent },
     ),
   });
+
+/** Both chamber fans at 100% for `minutes`, then back to their previous speeds. Adds time if one is running. */
+export const startCooldown = (minutes: number) =>
+  api<CooldownStatus>("/fans/cooldown", {
+    method: "POST",
+    body: JSON.stringify({ minutes }),
+  });
+
+/** End the cooldown now and set the chamber fans back. */
+export const stopCooldown = () => api("/fans/cooldown", { method: "DELETE" });
 
 export type PrintAction = "pause" | "resume" | "stop";
 
